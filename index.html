@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema Completo de Conferência de Separação</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.min.js"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            display: flex;
+            background-color: #0d0f12;
+            color: #ffffff;
+            min-height: 100vh;
+        }
+
+        /* --- BARRA LATERAL --- */
+        .sidebar {
+            width: 250px;
+            background-color: #16181d;
+            border-right: 1px solid #262930;
+            display: flex;
+            flex-direction: column;
+            padding: 20px 15px;
+            height: 100vh;
+            position: fixed;
+            z-index: 100;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 30px;
+            padding-left: 10px;
+        }
+
+        .brand-icon {
+            background-color: #2563eb;
+            color: white;
+            padding: 8px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .brand-text h2 { font-size: 16px; font-weight: 600; }
+        .brand-text p { font-size: 11px; color: #8b949e; }
+
+        .menu {
+            list-style: none;
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            flex-grow: 1;
+        }
+
+        .menu-item button {
+            width: 100%;
+            background: transparent;
+            border: none;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 14px;
+            color: #9ca3af;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+            text-align: left;
+        }
+
+        .menu-item button:hover { background-color: #20242c; color: #ffffff; }
+        .menu-item.active button { background-color: #2563eb; color: #ffffff; }
+
+        .menu-bottom {
+            border-top: 1px solid #262930;
+            padding-top: 15px;
+            list-style: none;
+        }
+
+        .menu-item.logout button { color: #ef4444; }
+
+        /* --- CONTEÚDO PRINCIPAL --- */
+        .main-content {
+            margin-left: 250px;
+            flex-grow: 1;
+            padding: 30px 40px;
+            max-width: 1200px;
+        }
+
+        .page-section { display: none; }
+        .page-section.active { display: block; }
+
+        /* HERO & CARDS INICIAIS */
+        .hero { text-align: center; max-width: 800px; margin: 0 auto 30px auto; }
+        .hero h1 { font-size: 28px; font-weight: 700; margin-bottom: 10px; }
+        .hero p { color: #9ca3af; font-size: 15px; }
+
+        .grid-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-bottom: 30px; }
+        .card {
+            background-color: #16181d;
+            border: 1px solid #262930;
+            border-radius: 16px;
+            padding: 24px;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .card:hover { border-color: #3b82f6; }
+        .card-icon {
+            width: 44px; height: 44px; border-radius: 12px;
+            display: flex; align-items: center; justify-content: center;
+            margin-bottom: 16px;
+        }
+        .card-icon.blue { background-color: #2563eb; color: white; }
+        .card-icon.purple { background-color: #8b5cf6; color: white; }
+
+        /* PAINEL DE NOTAS IMPORTADAS */
+        .notas-panel {
+            background-color: #16181d;
+            border: 1px solid #262930;
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .nota-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #0d0f12;
+            border: 1px solid #262930;
+            padding: 16px 20px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .nota-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-iniciar-conf {
+            background-color: #10b981;
+            color: white;
+            border: none;
+            padding: 10px 18px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-excluir-nota {
+            background-color: rgba(239, 68, 68, 0.15);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s;
+        }
+
+        .btn-excluir-nota:hover { background-color: #ef4444; color: white; }
+
+        /* TELA DE CONFERÊNCIA ATIVA */
+        .conf-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background-color: #16181d;
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid #262930;
+            margin-bottom: 20px;
+        }
+
+        .timer-badge {
+            background-color: #262930;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 15px;
+            font-weight: bold;
+            color: #3b82f6;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .conf-header-actions { display: flex; gap: 10px; }
+
+        .btn-pausar {
+            background-color: #374151; color: white; border: none; padding: 12px 18px;
+            border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;
+        }
+
+        .btn-encerrar {
+            background-color: #10b981; color: white; border: none; padding: 12px 24px;
+            border-radius: 8px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 6px;
+        }
+
+        /* TABELA DE CONFERÊNCIA */
+        .table-container {
+            background-color: #16181d;
+            border: 1px solid #262930;
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        table { width: 100%; border-collapse: collapse; text-align: left; }
+        th, td { padding: 16px; border-bottom: 1px solid #262930; font-size: 14px; }
+        th { background-color: #1c1f26; color: #9ca3af; font-weight: 600; }
+
+        .badge { padding: 6px 12px; border-radius: 20px; font-size: 12px; font-weight: bold; display: inline-block; }
+        .badge-pendente { background: #262930; color: #9ca3af; }
+        .badge-correto { background: #059669; color: #ffffff; }
+        .badge-erro { background: #dc2626; color: #ffffff; }
+
+        .input-qtd-tabela {
+            width: 80px;
+            background-color: #0d0f12;
+            border: 1px solid #374151;
+            padding: 8px;
+            border-radius: 6px;
+            color: #ffffff;
+            font-size: 16px;
+            font-weight: bold;
+            text-align: center;
+        }
+        .input-qtd-tabela:focus { border-color: #2563eb; outline: none; }
+
+        /* DASHBOARD - GRÁFICOS E KPIS */
+        .kpi-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; margin-bottom: 30px; }
+        .kpi-card { background-color: #16181d; border: 1px solid #262930; border-radius: 12px; padding: 20px; }
+        .kpi-card p { color: #9ca3af; font-size: 14px; margin-bottom: 8px; }
+        .kpi-card h2 { font-size: 28px; font-weight: bold; color: #2563eb; }
+
+        .charts-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 20px; }
+        .chart-card { background-color: #16181d; border: 1px solid #262930; border-radius: 12px; padding: 20px; }
+        .chart-card h3 { font-size: 16px; margin-bottom: 20px; color: #d1d5db; }
+
+        /* MODAIS */
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.8); display: none; justify-content: center; align-items: center; z-index: 200;
+        }
+
+        .modal-card {
+            background-color: #16181d; border: 1px solid #374151; border-radius: 16px; padding: 24px; width: 100%; max-width: 500px;
+        }
+
+        .modal-card.wide { max-width: 720px; }
+
+        .modal-input {
+            width: 100%; background-color: #0d0f12; border: 1px solid #374151; padding: 12px 16px;
+            border-radius: 8px; color: white; font-size: 15px; outline: none; margin: 15px 0 20px 0;
+        }
+
+        .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+        .btn-cancel { flex: 1; background-color: #262930; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; }
+        .btn-confirm { flex: 1; background-color: #2563eb; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; }
+        .btn-success { flex: 1; background-color: #10b981; color: white; border: none; padding: 12px; border-radius: 8px; cursor: pointer; font-weight: bold; }
+
+        .summary-box {
+            background-color: #0d0f12;
+            border-radius: 8px;
+            padding: 15px;
+            margin: 15px 0;
+            border: 1px solid #262930;
+        }
+
+        .status-header-ok {
+            color: #10b981;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .status-header-error {
+            color: #ef4444;
+            font-size: 20px;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <input type="file" id="fileXml" accept=".xml" multiple style="display: none;" onchange="processarArquivos(this, 'XML')">
+    <input type="file" id="filePdf" accept=".pdf" multiple style="display: none;" onchange="processarArquivos(this, 'PDF')">
+
+    <aside class="sidebar">
+        <div class="brand">
+            <div class="brand-icon"><i data-lucide="boxes"></i></div>
+            <div class="brand-text">
+                <h2>Conferência</h2>
+                <p>Gestão & Separação</p>
+            </div>
+        </div>
+
+        <ul class="menu">
+            <li class="menu-item active" id="btn-inicio"><button onclick="navegar('inicio')"><i data-lucide="box"></i> Início</button></li>
+            <li class="menu-item" id="btn-dashboard"><button onclick="navegar('dashboard')"><i data-lucide="layout-dashboard"></i> Dashboard</button></li>
+            <li class="menu-item" id="btn-historico"><button onclick="navegar('historico')"><i data-lucide="history"></i> Histórico</button></li>
+            <li class="menu-item"><button onclick="acionarUpload('XML')"><i data-lucide="file-code-2"></i> Importar XMLs</button></li>
+            <li class="menu-item"><button onclick="acionarUpload('PDF')"><i data-lucide="file-plus-2"></i> Importar PDFs</button></li>
+        </ul>
+
+        <ul class="menu-bottom">
+            <li class="menu-item logout"><button onclick="alert('Saindo...')"><i data-lucide="log-out"></i> Sair</button></li>
+        </ul>
+    </aside>
+
+    <main class="main-content">
+        
+        <section id="page-inicio" class="page-section active">
+            <div class="hero">
+                <h1>Conferência de Separação de Mercadorias</h1>
+                <p>Importe notas ou pedidos (XML/PDF), digite as quantidades contadas e valide o resultado.</p>
+            </div>
+
+            <div class="grid-cards">
+                <div class="card" onclick="acionarUpload('XML')">
+                    <div class="card-icon blue"><i data-lucide="file-text"></i></div>
+                    <h3>Importar Vários XMLs</h3>
+                    <p>Notas Fiscais Eletrônicas (NF-e)</p>
+                </div>
+
+                <div class="card" onclick="acionarUpload('PDF')">
+                    <div class="card-icon purple"><i data-lucide="package-plus"></i></div>
+                    <h3>Importar Vários PDFs</h3>
+                    <p>Pedidos de Venda em PDF</p>
+                </div>
+            </div>
+
+            <div class="notas-panel" id="painelNotas" style="display: none;">
+                <h3 style="margin-bottom: 15px;">📋 Notas Importadas Aguardando Conferência</h3>
+                <div id="listaNotasContainer"></div>
+            </div>
+        </section>
+
+        <section id="page-conferencia-ativa" class="page-section">
+            <div class="conf-header">
+                <div>
+                    <h3 id="txtDocumentoAtivo">Nota #0001</h3>
+                    <p id="txtConferenteAtivo">Conferente: --</p>
+                </div>
+
+                <div class="timer-badge">
+                    <i data-lucide="clock" size="18"></i>
+                    <span id="timerDisplay">00:00</span>
+                </div>
+
+                <div class="conf-header-actions">
+                    <button class="btn-pausar" onclick="pausarConferencia()">
+                        <i data-lucide="pause-circle" size="18"></i> Salvar e Pausar
+                    </button>
+                    <button class="btn-encerrar" onclick="analisarEFinalizarConferencia()">
+                        <i data-lucide="check-circle-2" size="18"></i> Encerrar Conferência
+                    </button>
+                </div>
+            </div>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Código</th>
+                            <th>Descrição do Produto</th>
+                            <th>Qtd. Contada</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaProdutos"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="page-dashboard" class="page-section">
+            <h1 style="margin-bottom: 25px;">Dashboard Operacional</h1>
+
+            <div class="kpi-grid">
+                <div class="kpi-card">
+                    <p>Total de Notas Conferidas</p>
+                    <h2 id="kpiTotalNotas">0</h2>
+                </div>
+                <div class="kpi-card">
+                    <p>Acurácia (Sem Erro)</p>
+                    <h2 id="kpiAcuracia" style="color: #10b981;">0%</h2>
+                </div>
+                <div class="kpi-card">
+                    <p>Tempo Médio / Nota</p>
+                    <h2 id="kpiTempoMedio" style="color: #f59e0b;">00:00</h2>
+                </div>
+            </div>
+
+            <div class="charts-grid">
+                <div class="chart-card">
+                    <h3>Produtividade por Conferente</h3>
+                    <canvas id="chartProdutividade" height="140"></canvas>
+                </div>
+
+                <div class="chart-card">
+                    <h3>Qualidade das Separações</h3>
+                    <canvas id="chartQualidade" height="140"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section id="page-historico" class="page-section">
+            <h1 style="margin-bottom: 25px;">Histórico de Notas e Pedidos Finalizados</h1>
+
+            <div class="table-container">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Arquivo / Pedido</th>
+                            <th>Conferente</th>
+                            <th>Tempo Levado</th>
+                            <th>Data / Hora</th>
+                            <th>Status da Nota</th>
+                            <th>Ação</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabelaHistorico"></tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <div id="modalConferente" class="modal-overlay">
+        <div class="modal-card">
+            <h3>👤 Identificação do Conferente</h3>
+            <p style="color: #9ca3af; font-size: 14px; margin-top: 4px;">Informe seu nome para iniciar a conferência.</p>
+
+            <input type="text" id="inputNomeConferenteModal" class="modal-input" placeholder="Digite seu nome completo...">
+
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="fecharModalConferente()">Cancelar</button>
+                <button class="btn-confirm" onclick="confirmarEIniciarConferencia()">Continuar</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalResultadoConferencia" class="modal-overlay">
+        <div class="modal-card wide">
+            <h2 style="margin-bottom: 10px;">📊 Validação da Conferência</h2>
+            <div id="statusResultadoContainer"></div>
+
+            <div class="summary-box" id="boxDetalhamentoErros">
+                <h4 style="margin-bottom: 10px; color: #d1d5db;">Itens com Quantidade Incorreta:</h4>
+                <div class="table-container" style="max-height: 250px; overflow-y: auto;">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Código</th>
+                                <th>Produto</th>
+                                <th>Qtd. Contada</th>
+                                <th>Situação</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tabelaDivergencias"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <p id="txtPerguntaFinalizar" style="color: #e5e7eb; font-weight: 500; font-size: 15px; text-align: center; margin-top: 15px;">
+                Deseja finalizar a conferência mesmo assim?
+            </p>
+
+            <div class="modal-actions">
+                <button class="btn-cancel" onclick="fecharModalResultado()">Voltar e Ajustar</button>
+                <button class="btn-success" onclick="confirmarEFinalizarPermanente()">Sim, Finalizar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        lucide.createIcons();
+
+        // Configuração do PDF.js
+        if (window['pdfjs-dist/build/pdf']) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
+        }
+
+        // ESTADOS DA APLICAÇÃO
+        let notasImportadas = [];
+        let notaAtual = null;
+        let notaPendenteId = null;
+        let conferenteAtual = '';
+        let historicoConferencias = [];
+
+        let tempoSegundos = 0;
+        let timerInterval = null;
+        let chartProdutividadeInstance = null;
+        let chartQualidadeInstance = null;
+
+        function navegar(pagina) {
+            document.querySelectorAll('.page-section').forEach(sec => sec.classList.remove('active'));
+            document.querySelectorAll('.menu-item').forEach(item => item.classList.remove('active'));
+
+            const target = document.getElementById(`page-${pagina}`);
+            if (target) target.classList.add('active');
+
+            const btnTarget = document.getElementById(`btn-${pagina}`);
+            if (btnTarget) btnTarget.classList.add('active');
+
+            if (pagina === 'dashboard') atualizarDashboard();
+            if (pagina === 'historico') renderizarHistorico();
+        }
+
+        function acionarUpload(tipo) {
+            if (tipo === 'XML') document.getElementById('fileXml').click();
+            if (tipo === 'PDF') document.getElementById('filePdf').click();
+        }
+
+        // --- LEITURA E PROCESSAMENTO DE ARQUIVOS ---
+        async function processarArquivos(input, tipo) {
+            if (!input.files || input.files.length === 0) return;
+
+            for (let i = 0; i < input.files.length; i++) {
+                const file = input.files[i];
+                let produtosExtraidos = [];
+
+                try {
+                    if (tipo === 'XML') {
+                        produtosExtraidos = await lerArquivoXML(file);
+                    } else if (tipo === 'PDF') {
+                        produtosExtraidos = await lerArquivoPDF(file);
+                    }
+                } catch (err) {
+                    console.error("Erro no processamento:", err);
+                }
+
+                if (produtosExtraidos && produtosExtraidos.length > 0) {
+                    const novaNota = {
+                        id: Date.now() + i,
+                        nomeArquivo: file.name,
+                        tipo: tipo,
+                        tempoSegundos: 0,
+                        produtos: produtosExtraidos
+                    };
+                    notasImportadas.push(novaNota);
+                } else {
+                    alert(`⚠️ Não foi possível identificar produtos no arquivo "${file.name}". Verifique o formato do arquivo.`);
+                }
+            }
+
+            renderizarPainelNotas();
+            input.value = '';
+        }
+
+        // LEITURA ROBUTA DE XML (NF-e com ou sem Namespaces)
+        function lerArquivoXML(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const parser = new DOMParser();
+                        const xmlDoc = parser.parseFromString(e.target.result, "text/xml");
+
+                        let detNodes = xmlDoc.getElementsByTagName("det");
+                        if (!detNodes || detNodes.length === 0) {
+                            detNodes = xmlDoc.getElementsByTagNameNS("*", "det");
+                        }
+
+                        let lista = [];
+
+                        for (let i = 0; i < detNodes.length; i++) {
+                            const det = detNodes[i];
+                            let prodNode = det.getElementsByTagName("prod")[0] || det.getElementsByTagNameNS("*", "prod")[0];
+                            if (prodNode) {
+                                const cProd = prodNode.getElementsByTagName("cProd")[0]?.textContent 
+                                           || prodNode.getElementsByTagNameNS("*", "cProd")[0]?.textContent || `PROD-${i+1}`;
+                                const xProd = prodNode.getElementsByTagName("xProd")[0]?.textContent 
+                                           || prodNode.getElementsByTagNameNS("*", "xProd")[0]?.textContent || "Produto Sem Nome";
+                                const qCom = prodNode.getElementsByTagName("qCom")[0]?.textContent 
+                                          || prodNode.getElementsByTagNameNS("*", "qCom")[0]?.textContent || "1";
+
+                                const qtdFloat = parseFloat(qCom.replace(',', '.'));
+
+                                lista.push({
+                                    id: i + 1,
+                                    codigo: cProd.trim(),
+                                    nome: xProd.trim(),
+                                    esperado: Math.round(isNaN(qtdFloat) ? 1 : qtdFloat),
+                                    contado: null
+                                });
+                            }
+                        }
+                        resolve(lista);
+                    } catch (err) {
+                        console.error("Erro XML:", err);
+                        resolve([]);
+                    }
+                };
+                reader.onerror = function() { resolve([]); };
+                reader.readAsText(file);
+            });
+        }
+
+        // LEITURA ROBUSTA DE PDF (AGRUPAMENTO POR COORDENADAS X/Y)
+        function lerArquivoPDF(file) {
+            return new Promise((resolve) => {
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    try {
+                        const typedarray = new Uint8Array(e.target.result);
+                        const pdf = await pdfjsLib.getDocument(typedarray).promise;
+                        let linhasDocumento = [];
+
+                        for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
+                            const page = await pdf.getPage(pageNum);
+                            const content = await page.getTextContent();
+                            
+                            let linesMap = [];
+                            
+                            for (let item of content.items) {
+                                if (!item.str || !item.str.trim()) continue;
+                                const y = Math.round(item.transform[5]);
+                                const x = item.transform[4];
+                                
+                                let lineObj = linesMap.find(l => Math.abs(l.y - y) <= 4);
+                                if (!lineObj) {
+                                    lineObj = { y: y, items: [] };
+                                    linesMap.push(lineObj);
+                                }
+                                lineObj.items.push({ x: x, text: item.str.trim() });
+                            }
+                            
+                            linesMap.sort((a, b) => b.y - a.y);
+                            
+                            linesMap.forEach(l => {
+                                l.items.sort((a, b) => a.x - b.x);
+                                const fullLine = l.items.map(i => i.text).join(' ');
+                                if (fullLine) linhasDocumento.push(fullLine);
+                            });
+                        }
+
+                        let lista = [];
+                        let idCounter = 1;
+
+                        linhasDocumento.forEach(linha => {
+                            let l = linha.trim();
+                            if (!l) return;
+
+                            // Regex principal: "CÓDIGO - DESCRIÇÃO DO PRODUTO VLR_UNIT QTD SUBTOTAL"
+                            const regex = /^(\d{4,10})\s*-\s*(.+?)\s+([\d\.,]+)\s+(\d+)\s+([\d\.,]+)$/i;
+                            let match = l.match(regex);
+
+                            if (match) {
+                                const codigo = match[1].trim();
+                                const nome = match[2].trim();
+                                const qtd = parseInt(match[4], 10);
+
+                                if (codigo && nome && !isNaN(qtd) && qtd > 0) {
+                                    lista.push({
+                                        id: idCounter++,
+                                        codigo: codigo,
+                                        nome: nome,
+                                        esperado: qtd,
+                                        contado: null
+                                    });
+                                }
+                            } else {
+                                // Regex alternativo flexível
+                                const regexAlt = /^(\d{4,10})\s*-\s*(.+?)\s+(\d+)\s+([\d\.,]+)$/i;
+                                let matchAlt = l.match(regexAlt);
+                                if (matchAlt) {
+                                    const codigo = matchAlt[1].trim();
+                                    const nome = matchAlt[2].trim();
+                                    const qtd = parseInt(matchAlt[3], 10);
+
+                                    if (codigo && nome && !isNaN(qtd) && qtd > 0) {
+                                        lista.push({
+                                            id: idCounter++,
+                                            codigo: codigo,
+                                            nome: nome,
+                                            esperado: qtd,
+                                            contado: null
+                                        });
+                                    }
+                                }
+                            }
+                        });
+
+                        resolve(lista);
+                    } catch (err) {
+                        console.error("Erro ao ler PDF:", err);
+                        resolve([]);
+                    }
+                };
+                reader.onerror = function() { resolve([]); };
+                reader.readAsArrayBuffer(file);
+            });
+        }
+
+        // RENDERIZAR PAINEL DE NOTAS
+        function renderizarPainelNotas() {
+            const container = document.getElementById('listaNotasContainer');
+            container.innerHTML = '';
+
+            if (notasImportadas.length === 0) {
+                document.getElementById('painelNotas').style.display = 'none';
+                return;
+            }
+
+            notasImportadas.forEach(nota => {
+                const contados = nota.produtos.filter(p => p.contado !== null).length;
+                const total = nota.produtos.length;
+                const statusTexto = contados > 0 ? `Em andamento (${contados}/${total} digitados)` : 'Pendente';
+
+                const div = document.createElement('div');
+                div.className = 'nota-item';
+                div.innerHTML = `
+                    <div>
+                        <strong>📄 ${nota.nomeArquivo}</strong>
+                        <p style="font-size: 13px; color: #9ca3af; margin-top: 4px;">
+                            ${total} item(ns) separado(s) | Status: <span style="color: #3b82f6;">${statusTexto}</span>
+                        </p>
+                    </div>
+                    <div class="nota-actions">
+                        <button class="btn-iniciar-conf" onclick="solicitarConferenteModal(${nota.id})">
+                            <i data-lucide="play" size="16"></i> ${contados > 0 ? 'Continuar' : 'Iniciar'}
+                        </button>
+                        <button class="btn-excluir-nota" title="Excluir" onclick="excluirNotaImportada(${nota.id})">
+                            <i data-lucide="trash-2" size="18"></i>
+                        </button>
+                    </div>
+                `;
+                container.appendChild(div);
+            });
+
+            document.getElementById('painelNotas').style.display = 'block';
+            lucide.createIcons();
+        }
+
+        function excluirNotaImportada(idNota) {
+            if (confirm(`Deseja excluir este arquivo?`)) {
+                notasImportadas = notasImportadas.filter(n => n.id !== idNota);
+                renderizarPainelNotas();
+            }
+        }
+
+        function solicitarConferenteModal(idNota) {
+            notaPendenteId = idNota;
+            document.getElementById('inputNomeConferenteModal').value = conferenteAtual || '';
+            document.getElementById('modalConferente').style.display = 'flex';
+            setTimeout(() => document.getElementById('inputNomeConferenteModal').focus(), 100);
+        }
+
+        function fecharModalConferente() {
+            document.getElementById('modalConferente').style.display = 'none';
+            notaPendenteId = null;
+        }
+
+        function confirmarEIniciarConferencia() {
+            const nome = document.getElementById('inputNomeConferenteModal').value.trim();
+            if (!nome) {
+                alert('⚠️ Digite o nome do conferente.');
+                return;
+            }
+
+            conferenteAtual = nome;
+            const idNota = notaPendenteId;
+            fecharModalConferente();
+
+            let notaEncontrada = notasImportadas.find(n => n.id === idNota) || historicoConferencias.find(h => h.id === idNota);
+            if (notaEncontrada) {
+                iniciarConferenciaNota(notaEncontrada);
+            }
+        }
+
+        function iniciarConferenciaNota(nota) {
+            notaAtual = nota;
+            tempoSegundos = notaAtual.tempoSegundos || 0;
+
+            document.getElementById('txtDocumentoAtivo').innerText = notaAtual.nomeArquivo || notaAtual.arquivo;
+            document.getElementById('txtConferenteAtivo').innerText = `Conferente: ${conferenteAtual}`;
+
+            clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                tempoSegundos++;
+                notaAtual.tempoSegundos = tempoSegundos;
+                const min = Math.floor(tempoSegundos / 60).toString().padStart(2, '0');
+                const seg = (tempoSegundos % 60).toString().padStart(2, '0');
+                document.getElementById('timerDisplay').innerText = `${min}:${seg}`;
+            }, 1000);
+
+            navegar('conferencia-ativa');
+            renderizarTabela();
+        }
+
+        // RENDERIZA TABELA ITEM POR ITEM (MOSTRANDO CORRETO / ERRADO)
+        function renderizarTabela() {
+            const tbody = document.getElementById('tabelaProdutos');
+            tbody.innerHTML = '';
+
+            notaAtual.produtos.forEach(p => {
+                let badgeHtml = '<span class="badge badge-pendente">Aguardando Contagem</span>';
+                let valorInput = p.contado === null ? '' : p.contado;
+
+                if (p.contado !== null) {
+                    if (p.contado === p.esperado) {
+                        badgeHtml = '<span class="badge badge-correto">🟢 Correto</span>';
+                    } else {
+                        badgeHtml = '<span class="badge badge-erro">🔴 Errado</span>';
+                    }
+                }
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td><strong>${p.codigo}</strong></td>
+                    <td>${p.nome}</td>
+                    <td>
+                        <input type="number" min="0" class="input-qtd-tabela" placeholder="0" value="${valorInput}" onchange="atualizarQuantidadeProduto(${p.id}, this.value)">
+                    </td>
+                    <td>${badgeHtml}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function atualizarQuantidadeProduto(idProduto, val) {
+            const prod = notaAtual.produtos.find(p => p.id === idProduto);
+            if (prod) {
+                if (val === '' || isNaN(val)) {
+                    prod.contado = null;
+                } else {
+                    prod.contado = parseInt(val, 10);
+                }
+                renderizarTabela();
+            }
+        }
+
+        function pausarConferencia() {
+            clearInterval(timerInterval);
+            alert('⏸️ Progresso salvo com sucesso!');
+            renderizarPainelNotas();
+            navegar('inicio');
+        }
+
+        // CONFERÊNCIA E VALIDAÇÃO DAS QUANTIDADES AO ENCERRAR
+        function analisarEFinalizarConferencia() {
+            const divergencias = [];
+
+            notaAtual.produtos.forEach(p => {
+                const qtdContada = p.contado === null ? 0 : p.contado;
+
+                if (qtdContada !== p.esperado) {
+                    divergencias.push({
+                        codigo: p.codigo,
+                        nome: p.nome,
+                        contado: qtdContada
+                    });
+                }
+            });
+
+            const containerStatus = document.getElementById('statusResultadoContainer');
+            const boxErros = document.getElementById('boxDetalhamentoErros');
+            const tbodyDiv = document.getElementById('tabelaDivergencias');
+            const txtPergunta = document.getElementById('txtPerguntaFinalizar');
+            tbodyDiv.innerHTML = '';
+
+            if (divergencias.length === 0) {
+                containerStatus.innerHTML = `
+                    <div class="status-header-ok">
+                        <i data-lucide="check-circle-2" size="28"></i> CONFERÊNCIA 100% CORRETA!
+                    </div>
+                    <p style="color: #d1d5db; font-size: 14px;">Todas as quantidades informadas conferem perfeitamente com o pedido.</p>
+                `;
+                boxErros.style.display = 'none';
+                txtPergunta.innerText = 'Deseja encerrar e gravar esta conferência?';
+            } else {
+                containerStatus.innerHTML = `
+                    <div class="status-header-error">
+                        <i data-lucide="alert-triangle" size="28"></i> ATENÇÃO: ITENS COM DIVERGÊNCIA!
+                    </div>
+                    <p style="color: #d1d5db; font-size: 14px;">Identificamos <strong>${divergencias.length} produto(s) incorreto(s)</strong>.</p>
+                `;
+                boxErros.style.display = 'block';
+                txtPergunta.innerText = 'Deseja finalizar a conferência mesmo com itens errados?';
+
+                divergencias.forEach(d => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td><strong>${d.codigo}</strong></td>
+                        <td>${d.nome}</td>
+                        <td style="text-align: center;"><strong style="font-size: 15px;">${d.contado}</strong></td>
+                        <td><span style="color: #ef4444; font-weight: bold;">Incorreto</span></td>
+                    `;
+                    tbodyDiv.appendChild(tr);
+                });
+            }
+
+            document.getElementById('modalResultadoConferencia').style.display = 'flex';
+            lucide.createIcons();
+        }
+
+        function fecharModalResultado() {
+            document.getElementById('modalResultadoConferencia').style.display = 'none';
+        }
+
+        function confirmarEFinalizarPermanente() {
+            fecharModalResultado();
+            clearInterval(timerInterval);
+
+            const tempoFinal = document.getElementById('timerDisplay').innerText;
+            let temDivergencia = notaAtual.produtos.some(p => (p.contado === null ? 0 : p.contado) !== p.esperado);
+
+            const agora = new Date();
+            const dataFormatada = `${agora.toLocaleDateString()} ${agora.toLocaleTimeString().slice(0,5)}`;
+
+            const idxHist = historicoConferencias.findIndex(h => h.id === notaAtual.id);
+            const registro = {
+                id: notaAtual.id,
+                arquivo: notaAtual.nomeArquivo || notaAtual.arquivo,
+                conferente: conferenteAtual,
+                tempo: tempoFinal,
+                tempoSegundos: tempoSegundos,
+                data: dataFormatada,
+                comErro: temDivergencia,
+                produtos: JSON.parse(JSON.stringify(notaAtual.produtos))
+            };
+
+            if (idxHist >= 0) {
+                historicoConferencias[idxHist] = registro;
+            } else {
+                historicoConferencias.unshift(registro);
+            }
+
+            notasImportadas = notasImportadas.filter(n => n.id !== notaAtual.id);
+            renderizarPainelNotas();
+            navegar('historico');
+        }
+
+        function renderizarHistorico() {
+            const tbody = document.getElementById('tabelaHistorico');
+            tbody.innerHTML = '';
+
+            historicoConferencias.forEach(item => {
+                const tr = document.createElement('tr');
+                const badgeStatus = item.comErro 
+                    ? '<span class="badge badge-erro">🔴 Com Divergência</span>' 
+                    : '<span class="badge badge-correto">🟢 Perfeito</span>';
+
+                tr.innerHTML = `
+                    <td><strong>${item.arquivo}</strong></td>
+                    <td>${item.conferente}</td>
+                    <td>${item.tempo}</td>
+                    <td>${item.data}</td>
+                    <td>${badgeStatus}</td>
+                    <td>
+                        <button style="background: #2563eb; color: white; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer;" onclick="reabrirNotaHistorico(${item.id})">
+                            🔄 Reabrir / Ver
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function reabrirNotaHistorico(idNota) {
+            solicitarConferenteModal(idNota);
+        }
+
+        function atualizarDashboard() {
+            document.getElementById('kpiTotalNotas').innerText = historicoConferencias.length;
+
+            const semErro = historicoConferencias.filter(h => !h.comErro).length;
+            const comErro = historicoConferencias.filter(h => h.comErro).length;
+            const pctAcuracia = historicoConferencias.length > 0 
+                ? Math.round((semErro / historicoConferencias.length) * 100) 
+                : 100;
+            document.getElementById('kpiAcuracia').innerText = `${pctAcuracia}%`;
+
+            const somaTempos = historicoConferencias.reduce((acc, cur) => acc + (cur.tempoSegundos || 0), 0);
+            const mediaSeg = historicoConferencias.length > 0 ? Math.round(somaTempos / historicoConferencias.length) : 0;
+            const minM = Math.floor(mediaSeg / 60).toString().padStart(2, '0');
+            const segM = (mediaSeg % 60).toString().padStart(2, '0');
+            document.getElementById('kpiTempoMedio').innerText = `${minM}:${segM}`;
+
+            const contagemPorConferente = {};
+            historicoConferencias.forEach(h => {
+                contagemPorConferente[h.conferente] = (contagemPorConferente[h.conferente] || 0) + 1;
+            });
+
+            if (chartProdutividadeInstance) chartProdutividadeInstance.destroy();
+            if (chartQualidadeInstance) chartQualidadeInstance.destroy();
+
+            const ctx1 = document.getElementById('chartProdutividade').getContext('2d');
+            chartProdutividadeInstance = new Chart(ctx1, {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(contagemPorConferente),
+                    datasets: [{
+                        label: 'Notas Conferidas',
+                        data: Object.values(contagemPorConferente),
+                        backgroundColor: '#2563eb',
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1, color: '#9ca3af' }, grid: { color: '#262930' } },
+                        x: { ticks: { color: '#9ca3af' }, grid: { display: false } }
+                    }
+                }
+            });
+
+            const ctx2 = document.getElementById('chartQualidade').getContext('2d');
+            chartQualidadeInstance = new Chart(ctx2, {
+                type: 'doughnut',
+                data: {
+                    labels: ['Sem Erro', 'Com Divergência'],
+                    datasets: [{
+                        data: [semErro, comErro],
+                        backgroundColor: ['#10b981', '#ef4444'],
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#9ca3af' } } }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
